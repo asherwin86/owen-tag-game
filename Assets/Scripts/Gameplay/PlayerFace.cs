@@ -17,6 +17,8 @@ namespace TagGame.Gameplay
             var face = root.GetComponent<PlayerFace>();
             if (face == null) face = root.AddComponent<PlayerFace>();
             face.Build(displayName, baseMaterial);
+            // everyone gets the same human body (the capsule and cartoon face stop drawing)
+            TagGame.Avatars.HumanAvatar.AttachToOther(root, string.IsNullOrEmpty(displayName) ? root.name : displayName);
             return face;
         }
 

@@ -176,7 +176,7 @@ namespace TagGame.Gameplay
             TagGame.Juice.Fx.Burst(victim.position, victim == player.transform ? new Color(0.13f, 0.84f, 0.87f) : new Color(0.88f, 0.2f, 0.88f));
             if (victim == player.transform) { TagGame.Juice.GameAudio.Play("it", 0.8f); FollowCamera.Shake(0.35f); }
             else if (tagger == player.transform) FollowCamera.Shake(0.15f);
-            if (tagger == player.transform) TagPopup.Show("You tagged " + b + "!", new Color(0.2f, 0.8f, 0.35f));
+            if (tagger == player.transform) { TagPopup.Show("You tagged " + b + "!", new Color(0.2f, 0.8f, 0.35f)); TagGame.Avatars.HumanAvatar.LocalReach(victim.position); }
             else if (victim == player.transform) TagPopup.Show(a + " tagged you!  You're IT!", new Color(0.95f, 0.25f, 0.25f));
             else TagPopup.Show(a + " tagged " + b + "!", new Color(0.95f, 0.65f, 0.15f));
             return true;
@@ -277,7 +277,8 @@ namespace TagGame.Gameplay
                     if (t == null || t == player.transform) continue;
                     if (t == _lastIt && Time.time < _noBackUntil) continue;
                     Vector3 d = t.position - player.transform.position; d.y = 0f;
-                    if (d.magnitude < 1.4f) { TryTag(player.transform, t); break; }
+                    bool hand = TagGame.VR.VrRig.HandTouches(t.position - Vector3.up * 1f, 0.6f);
+                    if (d.magnitude < 1.4f || hand) { TryTag(player.transform, t); break; }
                 }
             }
             else if (ItTransform != player.transform && player.Frozen && Time.time >= _freezeUntil) player.Frozen = false;

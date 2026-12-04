@@ -23,6 +23,9 @@ namespace TagGame.Gameplay
         /// <summary>Set to true to preview the controls with a mouse (e.g. in the editor).</summary>
         public static bool ForceShow = false;
 
+        /// <summary>Set by DeviceMode: no touch controls on TVs, in VR or on PCs.</summary>
+        public static bool Suppressed;
+
         private static Sprite _circleSprite;
         private TagGameManager _manager;
         private GameObject _pauseButton;
@@ -86,6 +89,12 @@ namespace TagGame.Gameplay
 
         private void Update()
         {
+            if (Suppressed)
+            {
+                if (_canvasGo != null && _canvasGo.activeSelf) { _canvasGo.SetActive(false); MoveInput = Vector2.zero; SprintHeld = false; }
+                _deviceWantsControls = false;
+                return;
+            }
             DetectInputDevice();
 
             // Pause button only makes sense while a round is running.

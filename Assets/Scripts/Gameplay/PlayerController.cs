@@ -52,6 +52,10 @@ namespace TagGame.Gameplay
 
         // Mega Mode hooks: shoelaces, sneakers, jump pads, elevators
         public float ExternalSpeed { get; set; } = 1f;
+        /// <summary>Other inputs (VR thumbstick etc.).</summary>
+        public static Vector2 ExternalMove;
+        public static bool ExternalSprint;
+        public static int ExternalDashFrame = -10;
         public bool SprintBlocked { get; set; }
         public void RefillStamina() { _stamina = maxStamina; }
         public void Launch(float upSpeed) { _verticalVelocity = upSpeed; }
@@ -241,6 +245,8 @@ namespace TagGame.Gameplay
                 move = MobileControls.MoveInput;
             }
 
+            if (move.sqrMagnitude < 0.01f) move = ExternalMove;
+
             return move;
         }
 
@@ -250,14 +256,14 @@ namespace TagGame.Gameplay
             if (kb != null && (kb.leftCtrlKey.wasPressedThisFrame || kb.qKey.wasPressedThisFrame)) return true;
             var pad = Gamepad.current;
             if (pad != null && pad.buttonWest.wasPressedThisFrame) return true;
-            return MobileControls.DashPressed;
+            return MobileControls.DashPressed || Time.frameCount - ExternalDashFrame <= 1;
         }
 
         private static bool IsSprintHeld()
         {
             bool keyboardSprint = Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed;
             bool gamepadSprint = Gamepad.current != null && Gamepad.current.leftShoulder.isPressed;
-            return keyboardSprint || gamepadSprint || MobileControls.SprintHeld;
+            return keyboardSprint || gamepadSprint || MobileControls.SprintHeld || ExternalSprint;
         }
 
         /// <summary>Called by TagGameManager when a Tagger touches this player.</summary>

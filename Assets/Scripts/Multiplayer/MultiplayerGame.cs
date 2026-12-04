@@ -28,7 +28,18 @@ namespace TagGame.Multiplayer
         private const string PrefServerMode = "TagGame.MpServerMode"; // 0 official, 1 my own
         private const string PrefCustomUrl = "TagGame.MpCustomUrl";
 
-        [Serializable] private class PInfo { public int id; public string name; public int score, wins, color, vote; public bool bot; public float x, z, ry; }
+        [Serializable] private class PInfo { public int id; public string name; public int score, wins, color, vote; public bool bot; public float x, z, ry; public string look; }
+        [Serializable] private class LookOut { public string t = "look"; public string look; }
+
+        /// <summary>Tells the room what you look like (your saved character), so everyone sees your clothes.</summary>
+        private void SendLook()
+        {
+            if (!_lookHooked) { _lookHooked = true; TagGame.Avatars.AvatarData.Changed += () => { if (_mode == Mode.Room || _mode == Mode.Playing) SendLook(); }; }
+            GameSocket.Send(JsonUtility.ToJson(new LookOut { look = JsonUtility.ToJson(TagGame.Avatars.AvatarData.Current) }));
+        }
+        private bool _lookHooked;
+
+        private string LookOf(int id) { foreach (var r in _roster) if (r.id == id) return r.look; return null; }
         [Serializable] private class Spawn { public int id; public float x, z; }
         [Serializable]
         private class Msg
@@ -318,6 +329,9 @@ namespace TagGame.Multiplayer
             if (kb != null && (kb.eKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)) PressTag();
             var pad = Gamepad.current;
             if (pad != null && pad.buttonSouth.wasPressedThisFrame) PressTag();
+            if (TagGame.VR.VrRig.Active && _itId == _myId)
+                foreach (var r in _remotes.Values)
+                    if (r.t != null && TagGame.VR.VrRig.HandTouches(r.t.position - Vector3.up * 1f, 0.65f)) { PressTag(); break; }
         }
 
         private void PressTag()
@@ -359,6 +373,7 @@ namespace TagGame.Multiplayer
                     _roomPanel.SetActive(true);
                     _scores = new PInfo[0];
                     PlayerFace.Attach(_player.gameObject, PlayerPrefs.GetString(PrefName, "") is var n && n.Length > 0 ? n : "You", _playerMaterial);
+                    SendLook();
                     break;
                 case "room":
                     _roomCode = m.code;
@@ -368,6 +383,11 @@ namespace TagGame.Multiplayer
                     _roster = m.players ?? new PInfo[0];
                     if (!string.IsNullOrEmpty(m.bots)) _botsMode = m.bots;
                     foreach (var rp0 in _roster) if (rp0.id == _myId) _myVote = rp0.vote;
+                    foreach (var kv in _remotes)
+                    {
+                        string lk = LookOf(kv.Key);
+                        if (!string.IsNullOrEmpty(lk) && kv.Value.t != null) TagGame.Avatars.HumanAvatar.AttachToOther(kv.Value.t.gameObject, kv.Value.name, lk);
+                    }
                     if (_mode == Mode.Room || _mode == Mode.Playing) RefreshRoomPanel();
                     break;
                 case "start":
@@ -509,6 +529,8 @@ namespace TagGame.Multiplayer
             rend.sharedMaterial = mat;
             go.transform.position = new Vector3(p.x, _baseY, p.z);
             PlayerFace.Attach(go, nm, baseMat);
+            string look = LookOf(p.id);
+            if (!string.IsNullOrEmpty(look)) TagGame.Avatars.HumanAvatar.AttachToOther(go, nm, look);
             var r = new Remote { t = go.transform, target = go.transform.position, yaw = p.ry * Mathf.Rad2Deg, name = nm };
             TagGame.Juice.MapBlips.Register(go.transform, ColorOf(ci));
             _remotes[p.id] = r;

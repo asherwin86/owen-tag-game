@@ -26,6 +26,7 @@ namespace TagGame.Juice
         private bool _on;
         private float _savedShadowDist = 90f; private int _savedCascades = 1;
         private LensFlareComponentSRP _flare;
+        private bool _vrShadows;
         private AmbientMode _ambMode; private Color _ambSky, _ambEq, _ambGround;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -222,6 +223,14 @@ namespace TagGame.Juice
             if (!_on) return;
             var cam = Camera.main;
             if (cam == null) return;
+            bool vr = TagGame.Platform.DeviceMode.IsVR;
+            if (_flare != null && _flare.enabled == vr) _flare.enabled = !vr;
+            if (vr != _vrShadows)
+            {
+                _vrShadows = vr;
+                var u = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+                if (u != null) { u.shadowDistance = vr ? 90f : 260f; u.shadowCascadeCount = vr ? 2 : 4; }
+            }
             Vector3 c = cam.transform.position;
             if (_sea != null) _sea.position = new Vector3(Mathf.Round(c.x / 40f) * 40f, MegaWorld.SeaLevel, Mathf.Round(c.z / 40f) * 40f);
             if (_farSea != null) _farSea.position = new Vector3(Mathf.Round(c.x / 400f) * 400f, MegaWorld.SeaLevel - 0.08f, Mathf.Round(c.z / 400f) * 400f);

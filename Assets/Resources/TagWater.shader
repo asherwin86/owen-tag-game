@@ -20,6 +20,7 @@ Shader "TagGame/Water"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_fog
+            #pragma multi_compile_instancing
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
@@ -32,12 +33,13 @@ Shader "TagGame/Water"
                 float _WaveHeight;
             CBUFFER_END
 
-            struct Attributes { float4 positionOS : POSITION; };
+            struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 float fogFactor : TEXCOORD1;
+                UNITY_VERTEX_OUTPUT_STEREO   // VR: draw in both eyes
             };
 
             // sum of travelling waves: height and its slope
@@ -64,7 +66,9 @@ Shader "TagGame/Water"
 
             Varyings vert(Attributes v)
             {
-                Varyings o;
+                Varyings o = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 float3 ws = TransformObjectToWorld(v.positionOS.xyz);
                 float h; float2 sl;
                 float fade = saturate(1.0 - distance(ws.xz, _WorldSpaceCameraPos.xz) / 1800.0);
@@ -78,6 +82,7 @@ Shader "TagGame/Water"
 
             half4 frag(Varyings i) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float h; float2 sl;
                 Waves(i.positionWS.xz, _Time.y, 8, h, sl);
                 // fine ripples for sparkle
