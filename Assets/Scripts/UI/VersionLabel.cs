@@ -9,7 +9,7 @@ namespace TagGame.UI
     /// <summary>Which build this is. Beta until the big project is done, then the first stable release is 1.0.0.</summary>
     public static class GameVersion
     {
-        public const string Number = "0.9.0";
+        public const string Number = "0.9.1";
         public const string Channel = "Beta";     // "" for a stable release
         public static bool IsBeta => Channel.Length > 0;
         public static string Label => IsBeta ? Channel.ToUpperInvariant() + " v" + Number : "v" + Number;

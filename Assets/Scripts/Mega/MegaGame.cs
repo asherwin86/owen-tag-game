@@ -134,7 +134,7 @@ namespace TagGame.Mega
 
         // drawing
         private Mesh _capsule, _cube, _sphere;
-        private Material[] _bodyMats;
+        private Material[] _bodyMats, _skinMats, _legMats, _hairMats;
         private Material _itMat, _downMat, _eyeMat, _gunMat, _hatMat, _tracerMat;
         private readonly List<Tracer> _tracers = new List<Tracer>();
         private class Tracer { public Transform t; public float until; }
@@ -191,6 +191,16 @@ namespace TagGame.Mega
             }
             _bodyMats = new Material[BotColors.Length];
             for (int i = 0; i < BotColors.Length; i++) _bodyMats[i] = Make(BotColors[i]);
+            // the same human body as everyone else, baked for crowds: skin tones, trousers and hair colours to mix
+            _skinMats = new Material[TagGame.Avatars.Palette.Skin.Length];
+            for (int i = 0; i < _skinMats.Length; i++) _skinMats[i] = Make(TagGame.Avatars.Palette.Skin[i]);
+            int[] legs = { 0, 2, 10, 11, 0, 2 };
+            _legMats = new Material[legs.Length];
+            for (int i = 0; i < legs.Length; i++) _legMats[i] = Make(TagGame.Avatars.Palette.Clothes[legs[i]]);
+            int[] hairs = { 0, 1, 2, 3, 4, 0, 1 };
+            _hairMats = new Material[hairs.Length];
+            for (int i = 0; i < hairs.Length; i++) _hairMats[i] = Make(TagGame.Avatars.Palette.Hair[hairs[i]]);
+            TagGame.Avatars.HumanBake.Make(baseMat);
             _itMat = Make(new Color(0.95f, 0.15f, 0.15f), 0.4f);
             _downMat = Make(new Color(0.45f, 0.45f, 0.48f));
             _eyeMat = Make(Color.white);
@@ -693,7 +703,7 @@ namespace TagGame.Mega
                 Fx.Burst(victim.Pos, victim.IsPlayer ? new Color(0.13f, 0.84f, 0.87f) : new Color(0.95f, 0.2f, 0.2f));
             }
             if (victim.IsPlayer) { GameAudio.Play("it", 0.8f); FollowCamera.Shake(0.35f); TagPopup.Show(it.Name + " tagged you!  You're IT!", new Color(0.95f, 0.25f, 0.25f)); }
-            else if (it.IsPlayer) { FollowCamera.Shake(0.15f); TagPopup.Show("You tagged " + victim.Name + "!", new Color(0.2f, 0.8f, 0.35f)); }
+            else if (it.IsPlayer) { FollowCamera.Shake(0.15f); TagPopup.Show("You tagged " + victim.Name + "!", new Color(0.2f, 0.8f, 0.35f)); TagGame.Avatars.HumanAvatar.LocalReach(victim.Pos); }
             if (dist < 120f || it.IsPlayer || victim.IsPlayer) AddFeed(it.Name + " tagged " + victim.Name);
         }
 
@@ -936,7 +946,8 @@ namespace TagGame.Mega
                             if (Mathf.Abs(v.Pos.y - it.Pos.y) > 1.6f) continue;
                             float r = TagRadius(v);
                             float dx = v.Pos.x - it.Pos.x, dz = v.Pos.z - it.Pos.z;
-                            if (dx * dx + dz * dz < r * r && !(v == it.NoBackFrom && Time.time < it.NoBackUntil)) { hitA = v; break; }
+                            bool reach = dx * dx + dz * dz < r * r || (it.IsPlayer && TagGame.VR.VrRig.HandTouches(v.Pos, 0.65f));
+                            if (reach && !(v == it.NoBackFrom && Time.time < it.NoBackUntil)) { hitA = v; break; }
                         }
                     }
                 if (hitA != null) TryTag(it, hitA);
@@ -1542,21 +1553,24 @@ namespace TagGame.Mega
                 drawn++;
                 Quaternion rot = Quaternion.Euler(0f, a.Yaw, 0f);
                 Material body = a.Knocked ? _downMat : (a.It ? _itMat : _bodyMats[a.ColorIdx]);
+                var hb = d2 < 60f * 60f ? TagGame.Avatars.HumanBake.Near : TagGame.Avatars.HumanBake.Far;
+                int look = a.Id & 0x7fffffff;
                 if (a.Knocked)
                 {
-                    Quaternion lie = rot * Quaternion.Euler(90f, 0f, 0f);
-                    Put(_capsule, body, Matrix4x4.TRS(a.Pos + Vector3.up * 0.5f, lie, Vector3.one), false);
+                    Quaternion lie = rot * Quaternion.Euler(-90f, 0f, 0f);
+                    DrawHuman(hb, 0, look, body, Matrix4x4.TRS(a.Pos + Vector3.up * 0.12f, lie, Vector3.one), false, d2 < detail2);
                     continue;
                 }
-                float bob = a.HasGoal ? Mathf.Abs(Mathf.Sin(Time.time * 9f + a.Id)) * 0.08f : 0f;
+                float bob = 0f;
                 if (a.Dancing) { MegaDance.Pose(a.DanceType, Time.time + a.Id, out var extra, out float lift); rot = rot * extra; bob += lift; }
+                // running bots flip through the 4 baked stride poses; everyone else stands
+                int pose = a.HasGoal && !a.Dancing ? 1 + ((int)(Time.time * 8f + (look % 97) * 0.37f) & 3) : 0;
                 Vector3 c = a.Pos + Vector3.up * (1f + bob);
-                Put(_capsule, body, Matrix4x4.TRS(c, rot, Vector3.one), d2 < shadow2);
+                DrawHuman(hb, pose, look, body, Matrix4x4.TRS(a.Pos + Vector3.up * bob, rot, Vector3.one), d2 < shadow2, d2 < detail2);
                 if (d2 < detail2)
                 {
                     Vector3 fwd = rot * Vector3.forward, right = rot * Vector3.right;
-                    Put(_cube, _eyeMat, Matrix4x4.TRS(c + Vector3.up * 0.45f + fwd * 0.42f, rot, new Vector3(0.6f, 0.16f, 0.12f)), false);
-                    if (a.HasGun) Put(_cube, _gunMat, Matrix4x4.TRS(c + right * 0.55f + fwd * 0.3f, rot, new Vector3(0.12f, 0.14f, 0.7f)), false);
+                    if (a.HasGun) Put(_cube, _gunMat, Matrix4x4.TRS(a.Pos + Vector3.up * (1.05f + bob) + right * 0.28f + fwd * 0.38f, rot, new Vector3(0.08f, 0.12f, 0.55f)), false);
                     if (a.Untied) Put(_cube, _eyeMat, Matrix4x4.TRS(a.Pos + fwd * 0.5f + Vector3.up * 0.05f, rot, new Vector3(0.5f, 0.04f, 0.3f)), false);
                 }
                 if (a.It) Put(_sphere, _hatMat, Matrix4x4.TRS(a.Pos + Vector3.up * (2.5f + Mathf.Sin(Time.time * 5f + a.Id) * 0.12f), Quaternion.identity, Vector3.one * 0.55f), false);
@@ -1570,6 +1584,18 @@ namespace TagGame.Mega
             float far = _instanced ? 260f : 170f;
             if (drawn > hi) _drawDist = Mathf.Max(60f, _drawDist - 5f);
             else if (drawn < lo) _drawDist = Mathf.Min(far, _drawDist + 2f);
+        }
+
+        /// <summary>One bot as the shared human body: skin, top (its team/IT colour), legs, hair and eyes.</summary>
+        private void DrawHuman(TagGame.Avatars.HumanBake.Set hb, int pose, int look, Material top, Matrix4x4 m, bool shadow, bool detail)
+        {
+            if (hb == null) { Put(_capsule, top, m * Matrix4x4.Translate(Vector3.up), shadow); return; }
+            Put(hb.Skin[pose], _skinMats[look % _skinMats.Length], m, shadow);
+            Put(hb.Top[pose], top, m, shadow);
+            Put(hb.Legs[pose], _legMats[(look / 7) % _legMats.Length], m, shadow);
+            int style = (look / 3) % TagGame.Avatars.HumanBake.HairStyles;
+            if ((look / 11) % 9 != 0) Put(hb.Hair[style, pose], _hairMats[(look / 5) % _hairMats.Length], m, false);   // 1 in 9 are bald
+            if (detail && hb.Eyes[pose] != null) Put(hb.Eyes[pose], _eyeMat, m, false);
         }
 
         /// <summary>The bot nearest the aim line, for the player's auto-aim.</summary>

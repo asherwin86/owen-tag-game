@@ -17,7 +17,9 @@ namespace TagGame.Juice
 
         private UniversalRenderPipelineAsset _urp;
         private float _t, _frames, _adjustAt;
-        private const float MinScale = 0.6f, MaxScale = 1.5f;
+        private const float MinScale = 0.6f;
+        /// <summary>Highest render scale for this device (DeviceMode sets it: phones, TVs and VR stay at 100%).</summary>
+        public static float MaxScale = 1.5f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AutoCreate()
@@ -45,7 +47,15 @@ namespace TagGame.Juice
         {
             _t += Time.unscaledDeltaTime; _frames++;
             if (_t >= 1f) { Fps = _frames / _t; _t = 0f; _frames = 0f; }
-            if (_urp == null || Time.unscaledTime < _adjustAt) return;
+            if (_urp == null) return;
+            if (TagGame.Platform.DeviceMode.IsVR)
+            {
+                // a headset must never change resolution or anti-aliasing mid-game: every change is a visible hitch
+                if (!Mathf.Approximately(_urp.renderScale, 1f)) { _urp.renderScale = RenderScale = 1f; }
+                if (_urp.msaaSampleCount != 4) _urp.msaaSampleCount = 4;
+                return;
+            }
+            if (Time.unscaledTime < _adjustAt) return;
             _adjustAt = Time.unscaledTime + 2f;
             float s = RenderScale;
             if (Fps > 58f) s = Mathf.Min(MaxScale, s + 0.1f);

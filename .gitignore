@@ -64,3 +64,9 @@ crashlytics-build.properties
 # OS files
 .DS_Store
 Thumbs.db
+
+# Game builds (published separately: web on the web-build branch, Windows/Android as release downloads)
+/WebBuild/
+/WindowsBuild/
+/AndroidBuild/
+/.utmp/

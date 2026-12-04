@@ -280,6 +280,12 @@ namespace TagGame.Mega
         {
             var g = MegaGame.I;
             if (g == null || _hud == null) return;
+            // touch buttons only on phones/tablets (not TV or VR, where you have a remote or controllers)
+            if (_touch != null)
+            {
+                bool wantTouch = (Application.isMobilePlatform || Touchscreen.current != null) && !TagGame.Gameplay.MobileControls.Suppressed;
+                if (_touch.activeSelf != wantTouch) _touch.SetActive(wantTouch);
+            }
             bool on = g.Running;
             if (_hud.activeSelf != on) _hud.SetActive(on);
             if (_pause.activeSelf != (on && g.Paused)) _pause.SetActive(on && g.Paused);

@@ -66,7 +66,7 @@ function roomInfo(room) {
     hostId: room.hostId,
     phase: room.phase,
     isPublic: room.isPublic,
-    players: [...room.players.values()].map(p => ({ id: p.id, name: p.name, score: Math.floor(p.score), wins: p.wins, color: p.color, vote: p.vote, bot: !!p.bot })),
+    players: [...room.players.values()].map(p => ({ id: p.id, name: p.name, score: Math.floor(p.score), wins: p.wins, color: p.color, vote: p.vote, bot: !!p.bot, look: p.look || '' })),
     bots: room.bots || 'auto',
     map: room.map,
     it: room.itId || 0,
@@ -505,6 +505,15 @@ wss.on('connection', (ws) => {
         break;
       }
       case 'spectate': { p.spectate = m.on !== false; break; }
+      case 'look': {
+        // the player's character (body, hair, clothes) as a small JSON string, passed on to everyone in the room
+        if (typeof m.look !== 'string' || m.look.length > 1000) return;
+        try { if (typeof JSON.parse(m.look) !== 'object') return; } catch { return; }
+        if (p.look === m.look) return;
+        p.look = m.look;
+        if (p.room) broadcast(p.room, roomInfo(p.room));
+        break;
+      }
       case 'pstate': {
         // A Practice game streams itself here so people can watch. Same checks as everything else: clamp and cap.
         if (p.room || m.on === false) { endPractice(p); break; }
