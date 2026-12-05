@@ -57,6 +57,9 @@ namespace TagGame.UI
             gameManager.OnRoundEnded -= HandleRoundEnded;
         }
 
+        /// <summary>Starts a practice round on the selected map (the map screen calls this).</summary>
+        public void StartPractice() => HandleStartClicked();
+
         private void HandleStartClicked()
         {
             startPanel.SetActive(false);

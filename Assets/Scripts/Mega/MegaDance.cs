@@ -98,6 +98,9 @@ namespace TagGame.Mega
             GameAudio.Play("beep", 0.5f, 1.4f);
         }
 
+        /// <summary>Starts a dance (the trailer uses this).</summary>
+        public void Dance(int type) => Begin(type);
+
         private void Begin(int type)
         {
             var g = MegaGame.I;

@@ -37,8 +37,23 @@ namespace TagGame.EditorTools
             if (web) order.Add(BuildTarget.WebGL);
             if (order.Remove(start)) order.Insert(0, start);
             bool allOk = true;
+            KeepPostProcessingShaders();
+            // every build carries the game's version; Android also needs a bigger version code each release so updates install over the old app
+            var v = TagGame.UI.GameVersion.Number.Split('.');
+            int maj = v.Length > 0 ? int.Parse(v[0]) : 0, min = v.Length > 1 ? int.Parse(v[1]) : 0, pat = v.Length > 2 ? int.Parse(v[2]) : 0;
+            PlayerSettings.bundleVersion = TagGame.UI.GameVersion.Number;
+            PlayerSettings.Android.bundleVersionCode = maj * 10000 + min * 100 + pat;
+            PlayerSettings.companyName = "Owen"; PlayerSettings.productName = "Tag Game";
+            Log("Version " + PlayerSettings.bundleVersion + " (Android code " + PlayerSettings.Android.bundleVersionCode + ")");
+            // Windows: DirectX 11 first (most compatible), DirectX 12 as the fallback
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { UnityEngine.Rendering.GraphicsDeviceType.Direct3D11, UnityEngine.Rendering.GraphicsDeviceType.Direct3D12 });
             foreach (var t in order)
             {
+                // switch properly to each platform first: building several platforms back to back without switching
+                // can leave the next build with the last platform's shader stripping (black screen, no post-processing)
+                var group = BuildPipeline.GetBuildTargetGroup(t);
+                if (EditorUserBuildSettings.activeBuildTarget != t) EditorUserBuildSettings.SwitchActiveBuildTarget(group, t);
                 string path = t == BuildTarget.Android ? "AndroidBuild/TagGame.apk"
                             : t == BuildTarget.StandaloneWindows64 ? "WindowsBuild/TagGame.exe" : "WebBuild";
                 Directory.CreateDirectory(t == BuildTarget.WebGL ? "WebBuild" : Path.GetDirectoryName(path));
@@ -60,6 +75,17 @@ namespace TagGame.EditorTools
             }
             Log(allOk ? "ALL DONE" : "FINISHED WITH ERRORS");
             EditorUtility.DisplayDialog("Tag Game builds", File.ReadAllText(Report), "OK");
+        }
+
+        /// <summary>Never strip URP's post-processing shaders (the game adds its colour grading/bloom from code, which the stripper can't see).</summary>
+        private static void KeepPostProcessingShaders()
+        {
+            try
+            {
+                var s = UnityEngine.Rendering.GraphicsSettings.GetRenderPipelineSettings<UnityEngine.Rendering.Universal.URPShaderStrippingSetting>();
+                if (s != null && s.stripUnusedPostProcessingVariants) { s.stripUnusedPostProcessingVariants = false; Log("Post-processing shader stripping turned off"); }
+            }
+            catch (Exception e) { Log("Couldn't change shader stripping: " + e.Message); }
         }
 
         private static void Log(string line)

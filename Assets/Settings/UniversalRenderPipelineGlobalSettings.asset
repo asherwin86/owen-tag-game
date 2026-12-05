@@ -78,10 +78,8 @@ MonoBehaviour:
       - rid: 6852985685364965394
       - rid: 8712630790384254976
       - rid: 5859789556850360325
-      - rid: 5859789556850360327
       - rid: 5859789556850360329
       - rid: 5859789556850360330
-      - rid: 5859789556850360331
       - rid: 5859789556850360334
       - rid: 5859789556850360336
   m_AssetVersion: 10
@@ -302,7 +300,7 @@ MonoBehaviour:
       type: {class: URPShaderStrippingSetting, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.Runtime}
       data:
         m_Version: 0
-        m_StripUnusedPostProcessingVariants: 1
+        m_StripUnusedPostProcessingVariants: 0
         m_StripUnusedVariants: 1
         m_StripScreenCoordOverrideVariants: 1
     - rid: 6852985685364965377
