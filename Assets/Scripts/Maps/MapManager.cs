@@ -57,7 +57,7 @@ namespace TagGame.Maps
 
         private void Start()
         {
-            gameObject.AddComponent<MapPickerUI>();
+            // (the practice map is picked on the "choose a practice map" screen that PLAY opens: UI/PracticeMaps)
             Load(Selected);
         }
 
